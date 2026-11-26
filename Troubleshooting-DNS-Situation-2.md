@@ -2,7 +2,7 @@
 
 * Auteur(s) : Yu Hongkun
 * Date : 26 novembre 2026
-* Usage des IAGs : Traduction, Correction orthographique + formulation du rapport (Gemini 4 Hydrogen)
+* Usage des IAGs : Configuration d'un skill personnalisé à partir du modèle de rapport et de mon propre exemple de la Situation 1. J'ai ensuite fourni mes commandes, captures et étapes de résolution à l'IA pour m'aider à structurer, rédiger et corriger le rapport en français (Gemini 4 Hydrogen). Voir le compte-rendu détaillé en fin de document.
 
 ## 1. Bug Report
 
@@ -258,3 +258,28 @@ www.woodytoys.lab.	86367	IN	A	192.168.0.4
 ```
 
 Les deux noms (`www.woodytoys.lab` et `www.google.com`) sont désormais correctement résolus et joignables, et la requête `dig` vers `192.168.0.2` renvoie bien le statut `NOERROR` avec l'adresse IP `192.168.0.4`. Les utilisateurs peuvent à nouveau accéder aux services internes ainsi qu'à Internet.
+
+
+
+## Compte-rendu d'utilisation de l'IAG
+
+* **Outil utilisé** : Gemini 4 Hydrogen, configuré avec un skill personnalisé mémorisant le modèle de rapport du cours ainsi que mon propre rapport rédigé pour la Situation 1.
+* **Rôle de l'IAG** : Structuration et rédaction du rapport en français, traduction, correction orthographique et suggestions d'étapes de vérification à partir de mes propres tests, commandes et captures.
+* **Note sur la langue** : Les prompts ci-dessous ont été initialement rédigés en chinois lors de mes échanges avec l'IAG, puis traduits en français pour ce compte-rendu.
+
+### Des échanges (prompts traduits du chinois vers le français et réponses)
+
+   * **Prompt + fichier .md de situation 1, ainsi que le template de rapport de troubleshooting home.md** : « Voici mon rapport de la Situation 1 et home.md comme référence de format. Pour la Situation 2, j'ai exécuté les tests initiaux sur `direction` : `ping -c 3 www.google.com` réussit (`142.251.153.119`), mais `ping -c 3 www.woodytoys.lab` échoue (`Name or service not known`). J'ai ensuite vérifié la couche réseau avec `ping` vers `192.168.0.2`, `192.168.0.3` et `192.168.0.4`, qui réussissent tous. Peux-tu rédiger le début du rapport en français et me dire quelle vérification faire ensuite ? »
+   * **Réponse de l'IAG** : Rédaction des sections *1. Bug Report* et *Couche réseau* selon le format de la Situation 1, et suggestion de contrôler les ports DNS en écoute sur `resolver` et `soa` avec `netstat -nltpu`.
+
+   * **Prompt** : « Voici les sorties de `netstat -nltpu` sur `resolver` et `soa` : sur `soa`, `named` n'écoute que sur `127.0.0.1:53` et pas sur `192.168.0.3:53`. J'ai aussi fait `dig @192.168.0.3 www.woodytoys.lab` (`connection refused`) et capturé le trafic avec Wireshark montrant des réponses `ICMP Destination unreachable (Port unreachable)`. Comme le problème est confirmé à la couche transport, peut-on passer directement à la vérification de la configuration sans faire de section *Couche applicative* ? »
+   * **Réponse de l'IAG** : Confirmation qu'il est logique de s'arrêter à la couche transport puisque les requêtes n'atteignent pas la couche applicative, rédaction de la section *Couche transport* avec mes résultats, et proposition de vérifier `/etc/bind/named.conf` sur `soa`.
+
+   * **Prompt** : « J'ai inspecté `/etc/bind/named.conf` sur `soa` et trouvé `listen-on { 127.0.0.1; };`. Voici le contenu du fichier, peux-tu rédiger la section d'identification du problème et les étapes de correction ? »
+   * **Réponse de l'IAG** : Rédaction de la section *3. Identification et description du problème* et recommandation de remplacer la directive par `listen-on { any; };`, puis de redémarrer `named` sur `soa` et de retester depuis `direction`.
+
+   * **Prompt** : « Après modification et redémarrage de `soa`, `dig @192.168.0.3 www.woodytoys.lab` répond bien `192.168.0.4`, mais `dig www.woodytoys.lab` via `resolver` renvoie toujours `NXDOMAIN` avec `a.root-servers.net.`. J'ai vérifié `/etc/bind/named.conf` sur `resolver` et la zone `forward` vers `192.168.0.3` est pourtant correcte. Pourquoi ? »
+   * **Réponse de l'IAG** : Explication du mécanisme de cache négatif DNS sur `resolver` (qui avait mis en cache le `NXDOMAIN` lors des tests précédents) et suggestion de redémarrer `named` sur `resolver` (ou d'utiliser `rndc flush`).
+
+   * **Prompt** : « Après avoir redémarré `named` sur `resolver`, `ping www.woodytoys.lab`, `ping www.google.com` et `dig www.woodytoys.lab` fonctionnent tous (`NOERROR`, `192.168.0.4`). Voici les sorties finales, peux-tu finaliser et exporter le rapport complet en Markdown ? »
+   * **Réponse de l'IAG** : Rédaction de la section *4. Proposition de solution*, relecture orthographique et assemblage du fichier Markdown complet `troubleshooting_dns_situation_2.md`.
