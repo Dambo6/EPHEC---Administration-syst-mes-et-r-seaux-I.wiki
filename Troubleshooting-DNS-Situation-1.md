@@ -1,14 +1,14 @@
 # Troubleshooting DNS Situation 1
 
 * Auteur(s) : Yu Hongkun
-* Date : 26 nomvembre 2026
-* Usage des IAGs : Traduction, Correction orthographe + formulation du rapport (Gemini 4 Hydrogen)
+* Date : 26 novembre 2026
+* Usage des IAGs : Traduction, Correction orthographique + formulation du rapport (Gemini 4 Hydrogen)
 
 ## 1. Bug Report
 
 * **Retour utilisateurs** : La direction signale des dysfonctionnements empêchant l'accès à Internet et/ou aux services internes de l'entreprise.
 
-* **Le bug est reproductible en utilisant la simulation GNS3 fournie. Pour cela :** :
+* **Le bug est reproductible en utilisant la simulation GNS3 fournie. Pour cela :**
   * Démarrer GNS3 et la VM associée avec une connectivité Internet active.
   * Démarrer les deux postes clients et les cinq serveurs.
   * Sur le serveur DHCP : lancer la commande "dhcpd -d" dans le répertoire /etc/dhcp/.
@@ -29,7 +29,7 @@ Nous procédons couche par couche : couche réseau, couche transport, puis couch
 
 ### Couche réseau
 
-Pour vérifier la connectivité IP interne et externe, nous effectuons des `ping` depuis le poste client `direction` vers `8.8.8.8`, le résolveur (`192.168.0.2`) et le serveur autoritaire (`192.168.0.3`).
+Pour vérifier la connectivité IP interne et externe, nous effectuons des `ping` depuis le poste client `direction` vers `8.8.8.8`, le résolveur (`192.168.0.2`) et le serveur DNS autoritaire(`192.168.0.3`).
 
 
 => **Output attendu** : Réception de messages ICMP Echo Reply sans perte de paquets.
@@ -77,7 +77,7 @@ rtt min/avg/max/mdev = 0.240/0.987/3.099/1.219 ms
 
 
 
-### Couche Transport 
+### Couche transport 
 
 Nous vérifions si le service DNS (`named`) est bien à l'écoute sur le port 53 (UDP/TCP) sur les serveurs `resolver` et `soa` à l'aide de `netstat`.
 
@@ -269,7 +269,7 @@ options {
 
 **MAUVAIS SOUS-RÉSEAU** dans la directive `allow-recursion`!!! 
 
-La directive `allow-recursion` autorise le sous-réseau `192.168.1.0/24` au lieu du réseau local réel `192.168.0.0/24`. L'origine du bug est confirmée.
+La directive `allow-recursion` autorise le sous-réseau `192.168.1.0/24` au lieu du réseau local réel `192.168.0.0/24` (ce qui restreint également `allow-query-cache` par défaut dans BIND). L'origine du bug est confirmée.
 
 ## 4. Proposition de solution
 
@@ -284,7 +284,7 @@ Pour corriger le problème, il suffit de modifier le fichier `/etc/bind/named.co
 
 Ensuite, on redémarre le service DNS sur `resolver` en relançant `named -g` dans `/etc/bind/`.
 
-Pour valider que le bug est bien résolu, on reproduit depuis le poste `direction` les tests `ping` initiaux:
+Pour valider que le bug est bien résolu, on reproduit depuis le poste `direction` les tests `ping` initiaux :
 
 ```text
 root@direction:/# ping -c 2 www.woodytoys.lab
